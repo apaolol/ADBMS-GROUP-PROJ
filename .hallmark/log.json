@@ -1,0 +1,51 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "coral",
+  "axes": "light/grotesk-sans/warm",
+  "hero": "none",
+  "nav": "none",
+  "footer": "source link",
+  "imagery": "none",
+  "photos": [],
+  "entry": "by request",
+  "fingerprint": "cdo-awards-2025-coral",
+  "sections": [
+   "award totals",
+   "monthly awards",
+   "office verification",
+   "office ranking",
+   "award scope",
+   "award records"
+  ],
+  "signature": "monthly award statement",
+  "waived": [],
+  "prompt": "More detailed 2025 CDO catering dashboard in Coral",
+  "date": "2026-12-24"
+ },
+ {
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "pasteup",
+  "axes": "mid/display-condensed/chromatic-yellow",
+  "hero": "none",
+  "nav": "none",
+  "footer": "source link",
+  "imagery": "none",
+  "photos": [],
+  "entry": "by request",
+  "fingerprint": "cdo-awards-2025",
+  "sections": [
+   "award totals",
+   "matched office ledger"
+  ],
+  "signature": "office award ledger",
+  "waived": [],
+  "prompt": "2025 CDO catering dashboard",
+  "date": "2026-12-24",
+  "mode": "build"
+ }
+]
