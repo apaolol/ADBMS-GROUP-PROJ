@@ -1,21 +1,19 @@
 :root {
   color-scheme: light;
-  --color-paper: oklch(97% 0.006 55);
-  --color-desk: oklch(94.3% 0.008 64);
-  --color-cotton: oklch(98.8% 0.0045 80);
-  --color-ink: oklch(21% 0.012 38);
-  --color-muted: oklch(44% 0.013 45);
-  --color-rule: oklch(86% 0.012 55);
-  --color-accent: #aa493b;
-  --color-accent-ink: var(--color-cotton);
-  --color-unverified: #786b63;
-  --color-focus: oklch(51% 0.165 29);
-  --color-selection: oklch(90% 0.052 30);
-  --font-display: "General Sans", system-ui, sans-serif;
+  --color-desk: #f1f5f8;
+  --color-surface: #ffffff;
+  --color-ink: #263746;
+  --color-muted: #52616f;
+  --color-rule: #d4dfe7;
+  --color-accent: #146c67;
+  --color-accent-ink: var(--color-surface);
+  --color-unverified: #716b65;
+  --color-focus: var(--color-accent);
+  --color-selection: #cce8e3;
+  --font-display: system-ui, sans-serif;
   --font-body: var(--font-display);
-  --font-figures: "Geist Mono", ui-monospace, monospace;
+  --font-figures: var(--font-display);
   --radius-stock: 8px;
-  --shadow-stock: 1px 2px 5px oklch(32% 0.03 50 / 0.09);
   --space-xs: 8px;
   --space-sm: 12px;
   --space-md: 16px;
@@ -24,7 +22,7 @@
   --text-sm: 0.875rem;
   --text-md: 1rem;
   --text-lg: 1.2rem;
-  --text-xl: 1.44rem;
+  --text-xl: 1.5rem;
   --text-2xl: 1.728rem;
-  --text-3xl: 2.074rem;
+  --text-3xl: 2.125rem;
 }

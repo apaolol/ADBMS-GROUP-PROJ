@@ -21,10 +21,12 @@ SCOPE_LABELS = {
 }
 STATUSES = ["Matched", "Unverified"]
 CHART_COLORS = {
-    "matched": "#aa493b",
-    "unverified": "#786b63",
-    "ink": "#3f342f",
-    "rule": "#e8dfd9",
+    "matched": "#146c67",
+    "unverified": "#716b65",
+    "monthly": "#526b80",
+    "ink": "#263746",
+    "rule": "#dce4eb",
+    "label": "#ffffff",
 }
 
 
@@ -48,14 +50,6 @@ def load_data(gold_modified, silver_modified):
     return groups, records
 
 
-def status_color():
-    return alt.Color(
-        "office_status:N", title="Office status",
-        scale=alt.Scale(domain=STATUSES, range=[CHART_COLORS["matched"], CHART_COLORS["unverified"]]),
-        legend=None,
-    )
-
-
 def show_chart(chart, height):
     chart = (
         chart.properties(
@@ -76,8 +70,10 @@ def show_chart(chart, height):
 st.set_page_config(page_title="Naa Na Sad Tay Pa-Catering?", layout="wide")
 st.html(FOLDER / "tokens.css")
 st.html(FOLDER / "dashboard.css")
-st.title("Naa Na Sad Tay Pa-Catering?")
-st.markdown("2025 catering, meal and snack awards for the City of Cagayan de Oro")
+statement = st.container(key="award_statement")
+with statement:
+    st.title("Naa Na Sad Tay Pa-Catering?")
+    st.markdown("2025 catering, meal and snack awards for the City of Cagayan de Oro")
 
 if not GOLD.is_file() or not SILVER.is_file():
     st.error("Run extract.py, transform.py, and gold.py to load the dashboard.")
@@ -89,7 +85,28 @@ except (duckdb.Error, OSError):
     st.error("The award data could not be read. Run transform.py and gold.py to regenerate it.")
     st.stop()
 
-scope = SCOPES[st.radio("Award scope", list(SCOPES), horizontal=True)]
+with st.container(key="award_filters"):
+    filter_column, scope_column = st.columns([4, 5], vertical_alignment="center")
+    with filter_column:
+        scope = SCOPES[st.radio("Award scope", list(SCOPES), horizontal=True)]
+    with scope_column:
+        st.header("Award value by scope")
+        scope_rows = []
+        for kind in dict.fromkeys(row[2] for row in groups):
+            matched = sum(row[5] for row in groups if row[2] == kind and row[0] == "Matched")
+            unverified = sum(row[5] for row in groups if row[2] == kind and row[0] == "Unverified")
+            scope_rows.append(
+                f'<tr><th scope="row">{SCOPE_LABELS.get(kind, "Needs review")}</th>'
+                f"<td>₱{matched:,.2f}</td><td>₱{unverified:,.2f}</td></tr>"
+            )
+        st.html(f"""
+            <table class="scope-table" aria-label="Award value across all scopes">
+                <thead><tr><th scope="col">Scope</th><th scope="col">Matched</th>
+                    <th scope="col">Unverified</th></tr></thead>
+                <tbody>{''.join(scope_rows)}</tbody>
+            </table>
+        """)
+        st.caption("Both scopes are shown here. Mixed contract values may include items other than food.")
 selected = [row for row in groups if scope is None or row[2] == scope]
 counts = {status: sum(row[4] for row in selected if row[0] == status) for status in STATUSES}
 amounts = {status: sum(row[5] for row in selected if row[0] == status) for status in STATUSES}
@@ -101,71 +118,91 @@ if not total_count:
 
 unverified_share = amounts["Unverified"] / total_amount if total_amount else 0
 matched_share = counts["Matched"] / total_count
-st.html(f"""
+statement.html(f"""
     <dl class="award-totals">
-        <div><dt>All candidates</dt><dd>₱{total_amount:,.2f}</dd>
+        <div><dt>{'All candidates' if scope is None else 'Selected awards'}</dt><dd>₱{total_amount:,.2f}</dd>
             <dd>{total_count:,} award records</dd></div>
-        <div><dt>Office matched</dt><dd>₱{amounts['Matched']:,.2f}</dd>
+        <div class="matched"><dt>Office matched</dt><dd>₱{amounts['Matched']:,.2f}</dd>
             <dd>{counts['Matched']:,} records ({matched_share:.1%} by count)</dd></div>
-        <div><dt>Office unverified</dt><dd>₱{amounts['Unverified']:,.2f}</dd>
+        <div class="unverified"><dt>Office unverified</dt><dd>₱{amounts['Unverified']:,.2f}</dd>
             <dd>{counts['Unverified']:,} records ({unverified_share:.1%} by value)</dd></div>
     </dl>
 """)
-st.caption("Contract amounts include mixed packages. Office matches come from city procurement documents.")
-st.html("""
-    <ul class="chart-key" aria-label="Chart legend">
-        <li class="matched">Office matched</li><li class="unverified">Office unverified</li>
-    </ul>
-""")
+st.caption("Office matches come from city procurement documents.")
 
 monthly_panel, coverage_panel = st.columns([2, 1])
 with monthly_panel, st.container(key="monthly_sheet", border=True):
-    st.subheader("Award value by month")
+    st.header("Award value by month")
     monthly = [
         {
-            "office_status": status,
             "month": month_abbr[month],
-            "amount": float(sum(row[5] for row in selected if row[0] == status and row[3].month == month)),
-            "count": sum(row[4] for row in selected if row[0] == status and row[3].month == month),
+            "month_start": f"2025-{month:02d}-01T00:00:00Z",
+            "amount": float(sum(row[5] for row in selected if row[3].month == month)),
+            "count": sum(row[4] for row in selected if row[3].month == month),
         }
         for month in range(1, 13)
-        for status in STATUSES
     ]
-    trend = alt.Chart(alt.Data(values=monthly)).mark_bar().encode(
-        x=alt.X("month:O", title=None, sort=list(month_abbr)[1:],
-                axis=alt.Axis(labelAngle=0, labelOverlap="greedy")),
-        y=alt.Y("amount:Q", stack="zero", title="Contract value (₱)", axis=alt.Axis(format="~s")),
-        color=status_color(),
-        tooltip=[alt.Tooltip("month:N", title="Month"), alt.Tooltip("office_status:N", title="Office status"),
-                 alt.Tooltip("count:Q", title="Awards"), alt.Tooltip("amount:Q", title="Value (₱)", format=",.2f")],
-    ).properties(description="Monthly published award values, stacked by requesting-office verification.")
-    show_chart(trend, 222)
+    trend = alt.Chart(alt.Data(values=monthly)).mark_bar(color=CHART_COLORS["monthly"]).encode(
+        x=alt.X("utcyearmonth(month_start):T", title=None, scale=alt.Scale(type="utc"),
+                axis=alt.Axis(
+                    format="%b", labelAngle=0, labelOverlap="greedy", grid=False,
+                    values=[alt.DateTime(year=2025, month=month, date=15, utc=True)
+                            for month in range(1, 13)],
+                )),
+        y=alt.Y("amount:Q", title="Contract value (₱)", axis=alt.Axis(format="~s", tickCount=5)),
+        tooltip=[alt.Tooltip("month:N", title="Month"), alt.Tooltip("count:Q", title="Awards"),
+                 alt.Tooltip("amount:Q", title="Value (₱)", format=",.2f")],
+    ).properties(description="Monthly total of published contract awards in the selected scope.")
+    show_chart(trend, 238)
     st.caption("Months use the export date, which can differ from the signed award date.")
 
 with coverage_panel, st.container(key="coverage_sheet", border=True):
-    st.subheader("Office verification")
-    coverage = [
-        {"measure": measure, "office_status": status, "share": share}
-        for status in STATUSES
-        for measure, share in [
-            ("By count", counts[status] / total_count),
-            ("By value", float(amounts[status] / total_amount) if total_amount else 0),
-        ]
-    ]
-    split = alt.Chart(alt.Data(values=coverage)).mark_bar(size=24).encode(
-        x=alt.X("share:Q", title=None, scale=alt.Scale(domain=[0, 1]), axis=alt.Axis(format=".0%", tickCount=3)),
+    st.header("Office verification")
+    st.html("""
+        <ul class="chart-key" aria-label="Office verification legend">
+            <li class="matched">Matched</li><li class="unverified">Unverified</li>
+        </ul>
+    """)
+    coverage = []
+    for measure, share in [
+        ("By count", matched_share),
+        ("By value", float(amounts["Matched"] / total_amount) if total_amount else 0),
+    ]:
+        end = 0 if measure == "By value" and not total_amount else 1
+        coverage.extend([
+            {"measure": measure, "status": "Matched", "start": 0, "end": share, "share": share},
+            {"measure": measure, "status": "Unverified", "start": share,
+             "end": end, "share": end - share},
+        ])
+    base = alt.Chart(alt.Data(values=coverage)).encode(
         y=alt.Y("measure:N", title=None, sort=["By count", "By value"]),
-        color=status_color(),
-        tooltip=[alt.Tooltip("measure:N", title="Measure"), alt.Tooltip("office_status:N", title="Office status"),
+        tooltip=[alt.Tooltip("measure:N", title="Measure"), alt.Tooltip("status:N", title="Office status"),
                  alt.Tooltip("share:Q", title="Share", format=".1%")],
-    ).properties(description=f"{matched_share:.1%} of records have a matched office. "
-                             f"{unverified_share:.1%} of award value has an unverified office.")
-    show_chart(split, 148)
+    )
+    percentage_axis = alt.Axis(format=".0%", values=[0, 0.5, 1], grid=False)
+    bars = base.mark_bar(size=26).encode(
+        x=alt.X("start:Q", title=None, scale=alt.Scale(domain=[0, 1]), axis=percentage_axis),
+        x2="end:Q",
+        color=alt.Color(
+            "status:N", legend=None,
+            scale=alt.Scale(domain=STATUSES, range=[CHART_COLORS["matched"], CHART_COLORS["unverified"]]),
+        ),
+    )
+    labels = base.transform_filter(alt.datum.share >= 0.13).transform_calculate(
+        midpoint="(datum.start + datum.end) / 2",
+    ).mark_text(color=CHART_COLORS["label"], fontSize=11, fontWeight=600).encode(
+        x=alt.X("midpoint:Q", title=None, axis=percentage_axis),
+        text=alt.Text("share:Q", format=".1%"),
+    )
+    split = (bars + labels).properties(
+        description=f"{matched_share:.1%} of records have a matched office. "
+                    f"{unverified_share:.1%} of award value has an unverified office.",
+    )
+    show_chart(split, 144)
     st.markdown(f"**{unverified_share:.1%} of award value** has an unverified requesting office.")
 
-office_panel, scope_panel = st.columns([2, 1])
-with office_panel, st.container(key="office_sheet", border=True):
-    st.subheader("Matched awards by office")
+with st.container(key="office_sheet", border=True):
+    st.header("Matched awards by office")
     office_data = [
         {"office": office, "count": sum(row[4] for row in selected if row[1] == office),
          "amount": sum(row[5] for row in selected if row[1] == office)}
@@ -173,11 +210,14 @@ with office_panel, st.container(key="office_sheet", border=True):
     ]
     office_data.sort(key=lambda row: (-row["amount"], row["office"]))
     if office_data:
-        top = [{**row, "amount": float(row["amount"])} for row in office_data[:8]]
+        top = [
+            {**row, "amount": float(row["amount"]), "label": row["office"].title().replace("'S", "'s")}
+            for row in office_data[:8]
+        ]
         rank = alt.Chart(alt.Data(values=top)).mark_bar(color=CHART_COLORS["matched"], size=15).encode(
             x=alt.X("amount:Q", title="Contract value (₱)", axis=alt.Axis(format="~s")),
-            y=alt.Y("office:N", title=None, sort=[row["office"] for row in top],
-                    axis=alt.Axis(labelLimit=182, labelOverlap=False)),
+            y=alt.Y("label:N", title=None, sort=[row["label"] for row in top],
+                    axis=alt.Axis(labelLimit=178, labelOverlap=False)),
             tooltip=[alt.Tooltip("office:N", title="Office"), alt.Tooltip("count:Q", title="Awards"),
                      alt.Tooltip("amount:Q", title="Value (₱)", format=",.2f")],
         ).properties(description="The eight matched requesting offices with the highest published award value.")
@@ -192,26 +232,8 @@ with office_panel, st.container(key="office_sheet", border=True):
     else:
         st.info("No candidate in this scope has a documented requesting office.")
 
-with scope_panel, st.container(key="scope_sheet", border=True):
-    st.subheader("Award value by scope")
-    scope_data = [
-        {"scope": SCOPE_LABELS.get(kind, "Needs review"), "office_status": status,
-         "amount": float(sum(row[5] for row in groups if row[2] == kind and row[0] == status))}
-        for kind in dict.fromkeys(row[2] for row in groups)
-        for status in STATUSES
-    ]
-    mix = alt.Chart(alt.Data(values=scope_data)).mark_bar(size=23).encode(
-        x=alt.X("amount:Q", title="Contract value (₱)", axis=alt.Axis(format="~s", tickCount=4)),
-        y=alt.Y("scope:N", title=None, sort=list(SCOPE_LABELS.values())),
-        color=status_color(),
-        tooltip=[alt.Tooltip("scope:N", title="Scope"), alt.Tooltip("office_status:N", title="Office status"),
-                 alt.Tooltip("amount:Q", title="Value (₱)", format=",.2f")],
-    ).properties(description="Published award values grouped by title scope and office status.")
-    show_chart(mix, 148)
-    st.caption("Both scopes are shown here. Mixed contract values may include items other than food.")
-
 st.header("Award records")
-status = st.selectbox("Office status", ["All statuses", *STATUSES])
+status = st.selectbox("Office status", ["All statuses", *STATUSES], key="office_status")
 visible = records if scope is None else records.loc[records["scope"] == scope]
 if status != "All statuses":
     visible = visible.loc[visible["Office status"] == status]
